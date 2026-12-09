@@ -9,3 +9,4 @@ resources:
   - infisical-operator-app.yaml
   - infisical-auth-app.yaml
   - victoriametrics-app.yaml
+  - grafana-app.yaml
