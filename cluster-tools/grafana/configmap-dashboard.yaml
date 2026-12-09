@@ -11,9 +11,9 @@ data:
       "tags": ["host-telemetry", "cluster"],
       "timezone": "browser",
       "schemaVersion": 39,
-      "version": 1,
+      "version": 2,
       "refresh": "15s",
-      "time": { "from": "now-3h", "to": "now" },
+      "time": { "from": "now-1h", "to": "now" },
       "templating": {
         "list": [
           {
@@ -21,7 +21,15 @@ data:
             "label": "Host",
             "type": "query",
             "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-            "query": "label_values({\"__name__\"=\"system.uptime\"}, \"host.name\")",
+            "query": {
+              "query": "label_values({\"__name__\"=\"system.uptime\"}, \"host.name\")",
+              "refId": "StandardVariableQuery"
+            },
+            "current": {
+              "selected": true,
+              "text": ["All"],
+              "value": ["$__all"]
+            },
             "refresh": 2,
             "multi": true,
             "includeAll": true,
@@ -31,10 +39,17 @@ data:
       },
       "panels": [
         {
+          "id": 100,
+          "type": "row",
+          "title": "Overview",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+          "collapsed": false
+        },
+        {
           "id": 1,
           "type": "stat",
           "title": "Host Uptime",
-          "gridPos": { "h": 5, "w": 12, "x": 0, "y": 0 },
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
           "datasource": { "type": "prometheus", "uid": "victoriametrics" },
           "fieldConfig": { "defaults": { "unit": "s" } },
           "targets": [
@@ -48,7 +63,7 @@ data:
           "id": 2,
           "type": "stat",
           "title": "Logical CPUs",
-          "gridPos": { "h": 5, "w": 12, "x": 12, "y": 0 },
+          "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
           "datasource": { "type": "prometheus", "uid": "victoriametrics" },
           "fieldConfig": { "defaults": { "unit": "none" } },
           "targets": [
@@ -60,9 +75,72 @@ data:
         },
         {
           "id": 3,
+          "type": "gauge",
+          "title": "Memory Used (%)",
+          "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.75 },
+                  { "color": "red", "value": 0.9 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "{\"__name__\"=\"system.memory.utilization\",\"system.memory.state\"=\"used\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "gauge",
+          "title": "Root Filesystem Used (/)",
+          "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.75 },
+                  { "color": "red", "value": 0.9 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "{\"__name__\"=\"system.filesystem.utilization\",\"system.filesystem.mountpoint\"=\"/\",\"system.filesystem.state\"=\"used\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}}"
+            }
+          ]
+        },
+        {
+          "id": 101,
+          "type": "row",
+          "title": "CPU & Pressure (PSI)",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 },
+          "collapsed": false
+        },
+        {
+          "id": 5,
           "type": "timeseries",
           "title": "CPU Busy (%)",
-          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
           "datasource": { "type": "prometheus", "uid": "victoriametrics" },
           "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } },
           "targets": [
@@ -73,28 +151,10 @@ data:
           ]
         },
         {
-          "id": 4,
+          "id": 6,
           "type": "timeseries",
-          "title": "Memory Available (GiB)",
-          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
-          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "fieldConfig": { "defaults": { "unit": "decgbytes", "min": 0 } },
-          "targets": [
-            {
-              "expr": "{\"__name__\"=\"system.memory.usage\",\"system.memory.state\"=\"available\",\"host.name\"=~\"$host\"} / 1073741824",
-              "legendFormat": "{{host.name}} avail"
-            },
-            {
-              "expr": "{\"__name__\"=\"system.memory.limit\",\"host.name\"=~\"$host\"} / 1073741824",
-              "legendFormat": "{{host.name}} total"
-            }
-          ]
-        },
-        {
-          "id": 5,
-          "type": "timeseries",
-          "title": "PSI Pressure (some)",
-          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+          "title": "PSI Stall Pressure (some)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
           "datasource": { "type": "prometheus", "uid": "victoriametrics" },
           "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 } },
           "targets": [
@@ -105,16 +165,151 @@ data:
           ]
         },
         {
-          "id": 6,
+          "id": 102,
+          "type": "row",
+          "title": "Memory & Swap",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 15 },
+          "collapsed": false
+        },
+        {
+          "id": 7,
           "type": "timeseries",
-          "title": "Memory Utilization (%)",
-          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+          "title": "Memory Available vs Used",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
           "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } },
+          "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 } },
           "targets": [
             {
-              "expr": "100 * (1 - {\"__name__\"=\"system.memory.usage\",\"system.memory.state\"=\"available\",\"host.name\"=~\"$host\"} / {\"__name__\"=\"system.memory.limit\",\"host.name\"=~\"$host\"})",
-              "legendFormat": "{{host.name}}"
+              "expr": "{\"__name__\"=\"system.memory.usage\",\"system.memory.state\"=\"available\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} available"
+            },
+            {
+              "expr": "{\"__name__\"=\"system.memory.usage\",\"system.memory.state\"=\"used\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} used"
+            },
+            {
+              "expr": "{\"__name__\"=\"system.memory.limit\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} total"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Memory Utilization (%) & Swap Used",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+          "targets": [
+            {
+              "expr": "{\"__name__\"=\"system.memory.utilization\",\"system.memory.state\"=\"used\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} RAM used %"
+            }
+          ]
+        },
+        {
+          "id": 103,
+          "type": "row",
+          "title": "GPU, Thermals, Power & Fans",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 },
+          "collapsed": false
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "GPU Utilization",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+          "targets": [
+            {
+              "expr": "{\"__name__\"=\"hw.gpu.utilization\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} {{hw.name}} ({{hw.gpu.task}})"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "GPU VRAM Usage",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 } },
+          "targets": [
+            {
+              "expr": "{\"__name__\"=\"hw.gpu.memory.usage\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} {{hw.name}} used"
+            },
+            {
+              "expr": "{\"__name__\"=\"hw.gpu.memory.limit\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} {{hw.name}} limit"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "type": "timeseries",
+          "title": "Hardware Temperatures (°C)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 33 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "celsius" } },
+          "targets": [
+            {
+              "expr": "{\"__name__\"=\"hw.temperature\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} {{hw.name}} ({{hw.id}})"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "type": "timeseries",
+          "title": "Fan Speed (RPM) & GPU Power (W)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 33 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "none", "min": 0 } },
+          "targets": [
+            {
+              "expr": "{\"__name__\"=\"hw.fan.speed\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} fan {{hw.id}} (RPM)"
+            },
+            {
+              "expr": "{\"__name__\"=\"hw.power\",\"host.name\"=~\"$host\"}",
+              "legendFormat": "{{host.name}} {{hw.name}} power (W)"
+            }
+          ]
+        },
+        {
+          "id": 104,
+          "type": "row",
+          "title": "Disk & Network I/O",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 },
+          "collapsed": false
+        },
+        {
+          "id": 13,
+          "type": "timeseries",
+          "title": "Disk I/O Throughput",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 42 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "Bps", "min": 0 } },
+          "targets": [
+            {
+              "expr": "rate({\"__name__\"=\"system.disk.io\",\"system.device.name\"!~\"loop.*\",\"host.name\"=~\"$host\"}[1m])",
+              "legendFormat": "{{host.name}} {{system.device.name}} {{disk.io.direction}}"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "type": "timeseries",
+          "title": "Network Throughput",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 42 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "Bps", "min": 0 } },
+          "targets": [
+            {
+              "expr": "rate({\"__name__\"=\"system.network.io\",\"network.interface.name\"!~\"lo|veth.*|br-.*|docker.*|flannel.*|cni.*\",\"host.name\"=~\"$host\"}[1m])",
+              "legendFormat": "{{host.name}} {{network.interface.name}} {{network.io.direction}}"
             }
           ]
         }
