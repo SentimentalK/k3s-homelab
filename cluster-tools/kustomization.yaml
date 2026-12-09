@@ -8,3 +8,4 @@ resources:
   - headlamp-admin-app.yaml
   - infisical-operator-app.yaml
   - infisical-auth-app.yaml
+  - victoriametrics-app.yaml
