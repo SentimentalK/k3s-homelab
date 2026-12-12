@@ -9,6 +9,9 @@ spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: local-path
+  # 36 houses (snapshots + 45-day price history) plus the shared static cache.
+  # local-path provisions an ext4 hostPath and does not enforce the request as
+  # a quota, but keeping IaC honest avoids future migration surprises.
   resources:
     requests:
-      storage: 2Gi
+      storage: 15Gi
