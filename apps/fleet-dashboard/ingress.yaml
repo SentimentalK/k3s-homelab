@@ -1,0 +1,104 @@
+# UI and read routes: Traefik BasicAuth protects the SPA and all JSON reads.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fleet-dashboard-ui
+  namespace: fleet-dashboard
+  labels:
+    app.kubernetes.io/name: fleet-dashboard
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.priority: "1"
+    traefik.ingress.kubernetes.io/router.middlewares: fleet-dashboard-security-headers@kubernetescrd,fleet-dashboard-basic-auth@kubernetescrd,fleet-dashboard-rate-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: fleet.sentimentalk.com
+      http:
+        paths:
+          - path: /api/board
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+          - path: /api/radar
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+          - path: /api/status
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+          - path: /api/config
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+          - path: /healthz
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+          - path: /readyz
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - fleet.sentimentalk.com
+      secretName: fleet-dashboard-tls
+---
+# Write routes: no BasicAuth. The Go server validates the Bearer token
+# itself, fail-closed, so the publisher sends only `Authorization: Bearer ...`.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fleet-dashboard-ingest
+  namespace: fleet-dashboard
+  labels:
+    app.kubernetes.io/name: fleet-dashboard
+  annotations:
+    # Higher priority than the `/` read route on the same host.
+    traefik.ingress.kubernetes.io/router.priority: "100"
+    traefik.ingress.kubernetes.io/router.middlewares: fleet-dashboard-security-headers@kubernetescrd,fleet-dashboard-rate-limit@kubernetescrd,fleet-dashboard-body-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: fleet.sentimentalk.com
+      http:
+        paths:
+          - path: /api/ingest
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+  # Reuses the certificate issued for the UI ingress; no second cert-manager
+  # annotation, so one Certificate owns fleet-dashboard-tls.
+  tls:
+    - hosts:
+        - fleet.sentimentalk.com
+      secretName: fleet-dashboard-tls

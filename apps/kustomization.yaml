@@ -18,3 +18,4 @@ resources:
   - pixeltree-app.yaml
   - cats-toilet-app.yaml
   - wow-market-app.yaml
+  - fleet-dashboard-app.yaml

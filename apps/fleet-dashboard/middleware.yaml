@@ -1,0 +1,50 @@
+# Read-path edge policy. BasicAuth lives here; the ingest ingress deliberately
+# omits it so a Bearer token cannot collide with BasicAuth's Authorization value.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: security-headers
+  namespace: fleet-dashboard
+spec:
+  headers:
+    contentTypeNosniff: true
+    referrerPolicy: no-referrer
+    customFrameOptionsValue: DENY
+    customResponseHeaders:
+      X-Robots-Tag: noindex, nofollow
+      Permissions-Policy: "geolocation=(), camera=(), microphone=()"
+      Content-Security-Policy: "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: basic-auth
+  namespace: fleet-dashboard
+spec:
+  basicAuth:
+    # The synced Secret must contain a `users` key: one htpasswd line per user.
+    secret: fleet-dashboard-secrets
+    removeHeader: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: rate-limit
+  namespace: fleet-dashboard
+spec:
+  rateLimit:
+    average: 120
+    period: 1m
+    burst: 60
+    sourceCriterion:
+      requestHeaderName: CF-Connecting-IP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: body-limit
+  namespace: fleet-dashboard
+spec:
+  # The app enforces 2 MiB for host snapshots and 1 MiB for radar snapshots.
+  buffering:
+    maxRequestBodyBytes: 2097152

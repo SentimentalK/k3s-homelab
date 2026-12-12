@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fleet-dashboard
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - infisical-secret.yaml
+  - middleware.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
