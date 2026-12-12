@@ -18,9 +18,8 @@ header, which is exactly why they cannot share one router.
 
 ## Required Infisical secrets
 
-Create/confirm an Infisical project and set `projectSlug` in
-`infisical-secret.yaml` (the checked-in value is a placeholder). At
-`/infra/fleet-board` in environment `prod`, add exactly:
+In Infisical project `ai-w7t-q`, environment `prod`, path `/fleet-board`
+(configured in `infisical-secret.yaml`), add exactly:
 
 | Key | Value |
 | --- | --- |
