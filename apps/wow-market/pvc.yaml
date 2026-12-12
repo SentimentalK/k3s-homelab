@@ -9,9 +9,10 @@ spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: local-path
-  # 36 houses (snapshots + 45-day price history) plus the shared static cache.
-  # local-path provisions an ext4 hostPath and does not enforce the request as
-  # a quota, but keeping IaC honest avoids future migration surprises.
+  # Keep the original 2Gi request: local-path has allowVolumeExpansion=false,
+  # so resizing this bound PVC would make ArgoCD SyncFailed (Forbidden). The
+  # volume is an un-quotaed ext4 hostPath on mtl0 (~47 GB free), so all 36
+  # houses and the shared static cache still have full host-disk headroom.
   resources:
     requests:
-      storage: 15Gi
+      storage: 2Gi
