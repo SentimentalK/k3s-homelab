@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: wow-market
+  namespace: wow-market
+  labels:
+    app.kubernetes.io/name: wow-market
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: wow-market-security-headers@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: wow.mainstayx.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: wow-market
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - wow.mainstayx.com
+      secretName: wow-market-tls
