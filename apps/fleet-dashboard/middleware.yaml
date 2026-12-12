@@ -1,5 +1,5 @@
-# Read-path edge policy. BasicAuth lives here; the ingest ingress deliberately
-# omits it so a Bearer token cannot collide with BasicAuth's Authorization value.
+# Edge policy middlewares for fleet-dashboard. Authentication is enforced by
+# the Go server (single-token UI login for read routes; Bearer token for ingest).
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -13,18 +13,7 @@ spec:
     customResponseHeaders:
       X-Robots-Tag: noindex, nofollow
       Permissions-Policy: "geolocation=(), camera=(), microphone=()"
-      Content-Security-Policy: "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
----
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: basic-auth
-  namespace: fleet-dashboard
-spec:
-  basicAuth:
-    # The synced Secret must contain a `users` key: one htpasswd line per user.
-    secret: fleet-dashboard-basicauth
-    removeHeader: true
+      Content-Security-Policy: "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
