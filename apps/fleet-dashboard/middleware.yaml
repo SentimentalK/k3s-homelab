@@ -23,7 +23,7 @@ metadata:
 spec:
   basicAuth:
     # The synced Secret must contain a `users` key: one htpasswd line per user.
-    secret: fleet-dashboard-secrets
+    secret: fleet-dashboard-basicauth
     removeHeader: true
 ---
 apiVersion: traefik.io/v1alpha1
