@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fleet-dashboard
+  namespace: fleet-dashboard
+  labels:
+    app.kubernetes.io/name: fleet-dashboard
+  annotations:
+    secrets.infisical.com/auto-reload: "true"
+spec:
+  replicas: 1
+  # Per-host JSON files live on a ReadWriteOnce local-path volume; never run two
+  # writers at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fleet-dashboard
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fleet-dashboard
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 15
+      nodeSelector:
+        kubernetes.io/arch: arm64
+        kubernetes.io/hostname: mtl0
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fleet-dashboard
+          # Built for arm64 from agent-fleet/dashboard and imported into the k3s
+          # containerd store on mtl0 (see README.md). Not from a registry.
+          image: fleet-dashboard:arm64
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: FLEET_ADDR
+              value: ":8080"
+            - name: FLEET_DATA_DIR
+              value: /data
+            - name: FLEET_HOST_OFFLINE_SECONDS
+              value: "600"
+            - name: FLEET_SITE_TITLE
+              value: Fleet Board
+            - name: FLEET_GRAFANA_URL
+              value: https://grafana.sentimentalk.com/d/fleet-model-radar
+            - name: FLEET_INGEST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: fleet-dashboard-secrets
+                  key: FLEET_INGEST_TOKEN
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: fleet-dashboard-data
+        - name: tmp
+          emptyDir: {}
