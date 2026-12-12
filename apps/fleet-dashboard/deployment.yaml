@@ -55,6 +55,14 @@ spec:
               value: Fleet Board
             - name: FLEET_GRAFANA_URL
               value: https://grafana.sentimentalk.com/d/fleet-model-radar
+            - name: FLEET_UI_AUTH_REQUIRED
+              value: "true"
+            - name: FLEET_UI_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: fleet-dashboard-secrets
+                  key: FLEET_UI_TOKEN
+                  optional: false
             - name: FLEET_INGEST_TOKEN
               valueFrom:
                 secretKeyRef:

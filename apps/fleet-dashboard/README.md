@@ -6,31 +6,31 @@ Multi-host Orca Items board + weekly model-market radar at
 
 ## Access split
 
-| Route | Edge auth | App auth |
+| Route | Edge middleware | App auth |
 | --- | --- | --- |
-| `/`, `/api/config`, `/api/board`, `/api/radar*`, `/api/status`, `/healthz`, `/readyz` | Traefik BasicAuth (`fleet-dashboard-basic-auth`) | none |
-| `/api/ingest/*` | none | constant-time `Authorization: Bearer <FLEET_INGEST_TOKEN>` |
+| `/`, `/login`, `/auth/*`, `/api/config`, `/api/board`, `/api/radar*`, `/api/status`, `/healthz`, `/readyz` | `security-headers`, `rate-limit` | single-token login (`FLEET_UI_TOKEN`, `FLEET_UI_AUTH_REQUIRED=true`) |
+| `/api/ingest/*` | `security-headers`, `rate-limit`, `body-limit` | constant-time `Authorization: Bearer <FLEET_INGEST_TOKEN>` |
 
 The two paths are separate Ingress objects. The ingest router has priority
-`100`, the read router priority `1`, so `/api/ingest` never falls into the
-BasicAuth router. BasicAuth and Bearer both use the single `Authorization`
-header, which is exactly why they cannot share one router.
+`100` (with `body-limit`), and the UI/read router has priority `1`. All
+authentication is handled by the Go server itself: `/login` and `/auth/login`
+issue a session after verifying `FLEET_UI_TOKEN`, while `/api/ingest/*`
+verifies `Authorization: Bearer <FLEET_INGEST_TOKEN>`.
 
 ## Required Infisical secrets
 
 In Infisical project `ai-w7t-q`, environment `prod`, path `/fleet-board`
-(configured in `infisical-secret.yaml`), add exactly:
+(configured in `infisical-secret.yaml`), add:
 
 | Key | Value |
 | --- | --- |
 | `FLEET_INGEST_TOKEN` | Long random token, e.g. `openssl rand -hex 32` |
-| `users` | One or more htpasswd lines, e.g. `htpasswd -nbB fleet '<strong-password>'` |
+| `FLEET_UI_TOKEN` | Long random token for single-token UI login, e.g. `openssl rand -hex 32` |
 
-`users` is consumed by the Traefik BasicAuth middleware; the deployment reads
-only `FLEET_INGEST_TOKEN`. The operator syncs both into the
-`fleet-dashboard-secrets` Secret in namespace `fleet-dashboard` every minute.
-The pod has `secrets.infisical.com/auto-reload: "true"`, so rotating either key
-restarts the pod.
+The operator syncs both keys into the `fleet-dashboard-secrets` Secret in
+namespace `fleet-dashboard` every minute, and the deployment mounts both as
+environment variables. The pod has `secrets.infisical.com/auto-reload: "true"`,
+so rotating either key restarts the pod.
 
 ## Build and import the image
 
@@ -59,9 +59,11 @@ After merge, the ArgoCD Application `app-fleet-dashboard` (in
 ## Smoke checks
 
 ```bash
-# UI/read routes: 401 without BasicAuth, 200 with credentials
+# UI/read routes: unauthenticated redirects to /login (or 401 on /api/*);
+# sign in via /auth/login with FLEET_UI_TOKEN
 curl -sI https://fleet.sentimentalk.com/ | head -1
-curl -sI -u 'fleet:<password>' https://fleet.sentimentalk.com/ | head -1
+curl -sI https://fleet.sentimentalk.com/login | head -1
+curl -sI https://fleet.sentimentalk.com/api/board | head -1
 
 # Ingest: 401 without Bearer, 200 from a host publisher
 curl -s -o /dev/null -w '%{http_code}\n' -X POST \

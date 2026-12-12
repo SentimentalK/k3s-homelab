@@ -1,4 +1,5 @@
-# UI and read routes: Traefik BasicAuth protects the SPA and all JSON reads.
+# UI and read routes: the Go server enforces single-token login (FLEET_UI_TOKEN)
+# for the SPA and JSON reads, exposing /login and /auth/* for session sign-in.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -9,7 +10,7 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
     traefik.ingress.kubernetes.io/router.priority: "1"
-    traefik.ingress.kubernetes.io/router.middlewares: fleet-dashboard-security-headers@kubernetescrd,fleet-dashboard-basic-auth@kubernetescrd,fleet-dashboard-rate-limit@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: fleet-dashboard-security-headers@kubernetescrd,fleet-dashboard-rate-limit@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
@@ -44,6 +45,20 @@ spec:
                 name: fleet-dashboard
                 port:
                   name: http
+          - path: /login
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+          - path: /auth
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
           - path: /healthz
             pathType: Prefix
             backend:
@@ -70,8 +85,8 @@ spec:
         - fleet.sentimentalk.com
       secretName: fleet-dashboard-tls
 ---
-# Write routes: no BasicAuth. The Go server validates the Bearer token
-# itself, fail-closed, so the publisher sends only `Authorization: Bearer ...`.
+# Write routes: separate Ingress with body-limit middleware. The Go server
+# validates the Bearer token itself, fail-closed, via `Authorization: Bearer ...`.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
