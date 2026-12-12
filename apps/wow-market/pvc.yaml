@@ -9,6 +9,10 @@ spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: local-path
+  # Keep the original 2Gi request: local-path has allowVolumeExpansion=false,
+  # so resizing this bound PVC would make ArgoCD SyncFailed (Forbidden). The
+  # volume is an un-quotaed ext4 hostPath on mtl0 (~47 GB free), so all 36
+  # houses and the shared static cache still have full host-disk headroom.
   resources:
     requests:
       storage: 2Gi

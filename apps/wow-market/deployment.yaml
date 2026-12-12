@@ -66,6 +66,12 @@ spec:
               value: "114"
             - name: GAME_COMPANION_MARKET_REGION
               value: us
+            # Multi-region collector: discover active non-empty houses across
+            # all four Forever regions on startup and once per day.
+            - name: GAME_COMPANION_MARKET_REGIONS
+              value: "us,eu,tw,kr"
+            - name: GAME_COMPANION_MARKET_HOUSES
+              value: auto
             # Standalone default; override with a context bundle or the
             # dashboard's profession tabs when the character changes.
             - name: GAME_COMPANION_MARKET_PROFESSIONS
