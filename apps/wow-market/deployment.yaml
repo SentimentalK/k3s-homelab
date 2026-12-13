@@ -6,7 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: wow-market
 spec:
-  replicas: 1
+  replicas: 0
   # Read-only API.  The single writer is the separate wow-collector Deployment;
   # this pod may be restarted or scaled to zero without creating a snapshot gap.
   # Both pods mount the same ReadWriteOnce volume on mtl0.
