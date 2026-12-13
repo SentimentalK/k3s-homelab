@@ -4,6 +4,8 @@ resources:
   - pvc.yaml
   - configmap-provisioning.yaml
   - configmap-dashboard.yaml
+  - configmap-dashboard-disk.yaml
+  - configmap-alerts.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml

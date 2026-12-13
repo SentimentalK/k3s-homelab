@@ -104,7 +104,7 @@ data:
         {
           "id": 4,
           "type": "gauge",
-          "title": "Root Filesystem Used (/)",
+          "title": "Root Filesystem Used (warn 75% / critical 85%)",
           "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
           "datasource": { "type": "prometheus", "uid": "victoriametrics" },
           "fieldConfig": {
@@ -117,7 +117,7 @@ data:
                 "steps": [
                   { "color": "green", "value": null },
                   { "color": "yellow", "value": 0.75 },
-                  { "color": "red", "value": 0.9 }
+                  { "color": "red", "value": 0.85 }
                 ]
               }
             }

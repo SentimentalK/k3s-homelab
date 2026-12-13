@@ -1,0 +1,266 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-alerting
+  namespace: monitoring
+data:
+  alert-rules.yaml: |
+    # Grafana-managed alert rules, provisioned from file by the grafana Deployment.
+    # Rules evaluate against the existing VictoriaMetrics datasource (uid
+    # "victoriametrics"). They appear in Grafana Alerting even with no contact
+    # point configured; wire a contact point/notification policy to get pages.
+    #
+    # Node metrics use the OpenTelemetry hostmetrics names already consumed by the
+    # "Host Telemetry" dashboard (system.filesystem.*). If the host telemetry
+    # producer switches to node_exporter, update the expressions in one place:
+    #   1 - node_filesystem_avail_bytes / node_filesystem_size_bytes
+    #
+    # fleet_board_media_* become available when the fleet-board metrics producer
+    # pushes them into VictoriaMetrics. Until then those rules stay in NoData and
+    # never fire.
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: node-disk-budget
+        folder: Node Disk
+        interval: 1m
+        rules:
+          - uid: node-root-disk-warning
+            title: Node root filesystem usage > 75%
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: victoriametrics
+                model:
+                  datasource:
+                    type: prometheus
+                    uid: victoriametrics
+                  editorMode: code
+                  expr: 'max by ("host.name") ({"__name__"="system.filesystem.utilization","system.filesystem.mountpoint"="/","system.filesystem.state"="used"})'
+                  instant: true
+                  range: false
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params: [0.75]
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: [C]
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            dashboardUid: node-disk-budget
+            panelId: 1
+            noDataState: NoData
+            execErrState: Error
+            for: 10m
+            annotations:
+              summary: Node root filesystem is above 75% used.
+              description: Run the read-only audit in docs/runbooks/node-disk-cleanup.md, then apply safe cleanup if the trend continues.
+              runbook_url: docs/runbooks/node-disk-cleanup.md
+            labels:
+              severity: warning
+              component: node-disk
+            isPaused: false
+
+          - uid: node-root-disk-critical
+            title: Node root filesystem usage > 85%
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: victoriametrics
+                model:
+                  datasource:
+                    type: prometheus
+                    uid: victoriametrics
+                  editorMode: code
+                  expr: 'max by ("host.name") ({"__name__"="system.filesystem.utilization","system.filesystem.mountpoint"="/","system.filesystem.state"="used"})'
+                  instant: true
+                  range: false
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params: [0.85]
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: [C]
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            dashboardUid: node-disk-budget
+            panelId: 1
+            noDataState: NoData
+            execErrState: Error
+            for: 5m
+            annotations:
+              summary: Node root filesystem is above 85% used. Act now.
+              description: Follow docs/runbooks/node-disk-cleanup.md. Do not delete PV data, Orca state, or git worktrees.
+              runbook_url: docs/runbooks/node-disk-cleanup.md
+            labels:
+              severity: critical
+              component: node-disk
+            isPaused: false
+
+          - uid: fleet-board-media-warning
+            title: fleet-board media quota > 80%
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: victoriametrics
+                model:
+                  datasource:
+                    type: prometheus
+                    uid: victoriametrics
+                  editorMode: code
+                  expr: 'max(fleet_board_media_bytes) / clamp_min(max(fleet_board_media_quota_bytes), 1)'
+                  instant: true
+                  range: false
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params: [0.8]
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: [C]
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            dashboardUid: node-disk-budget
+            panelId: 5
+            noDataState: NoData
+            execErrState: Error
+            for: 15m
+            annotations:
+              summary: fleet-board media storage is above 80% of its quota.
+              description: Review media retention/eviction and the disk budget. Do not delete PVC blobs manually.
+              runbook_url: docs/runbooks/node-disk-cleanup.md
+            labels:
+              severity: warning
+              component: fleet-board-media
+            isPaused: false
+
+          - uid: fleet-board-media-critical
+            title: fleet-board media quota > 95%
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: victoriametrics
+                model:
+                  datasource:
+                    type: prometheus
+                    uid: victoriametrics
+                  editorMode: code
+                  expr: 'max(fleet_board_media_bytes) / clamp_min(max(fleet_board_media_quota_bytes), 1)'
+                  instant: true
+                  range: false
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params: [0.95]
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: [C]
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            dashboardUid: node-disk-budget
+            panelId: 5
+            noDataState: NoData
+            execErrState: Error
+            for: 5m
+            annotations:
+              summary: fleet-board media storage is above 95% of its quota. Uploads may start failing.
+              description: Free media through the application's retention/eviction path, never by deleting PVC files directly.
+              runbook_url: docs/runbooks/node-disk-cleanup.md
+            labels:
+              severity: critical
+              component: fleet-board-media
+            isPaused: false

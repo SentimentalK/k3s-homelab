@@ -80,6 +80,9 @@ spec:
             - name: dashboards
               mountPath: /var/lib/grafana/dashboards
               readOnly: true
+            - name: provisioning-alerts
+              mountPath: /etc/grafana/provisioning/alerting
+              readOnly: true
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -91,5 +94,12 @@ spec:
           configMap:
             name: grafana-provisioning
         - name: dashboards
+          projected:
+            sources:
+              - configMap:
+                  name: grafana-dashboards
+              - configMap:
+                  name: grafana-dashboards-disk
+        - name: provisioning-alerts
           configMap:
-            name: grafana-dashboards
+            name: grafana-alerting
