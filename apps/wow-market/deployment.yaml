@@ -96,7 +96,7 @@ spec:
               path: /healthz
               port: http
             periodSeconds: 10
-            timeoutSeconds: 2
+            timeoutSeconds: 3
             failureThreshold: 30
           readinessProbe:
             # "The API can serve", not "a dashboard is complete": scaling the
@@ -105,14 +105,14 @@ spec:
               path: /readyz
               port: http
             periodSeconds: 10
-            timeoutSeconds: 2
+            timeoutSeconds: 3
             failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
             periodSeconds: 20
-            timeoutSeconds: 2
+            timeoutSeconds: 3
             failureThreshold: 3
           resources:
             requests:
