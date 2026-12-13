@@ -7,8 +7,9 @@ metadata:
     app.kubernetes.io/name: wow-market
 spec:
   replicas: 1
-  # SQLite is a single-writer file on a ReadWriteOnce local-path volume, and
-  # the collector is intentionally single-flight; never run two pods.
+  # Read-only API.  The single writer is the separate wow-collector Deployment;
+  # this pod may be restarted or scaled to zero without creating a snapshot gap.
+  # Both pods mount the same ReadWriteOnce volume on mtl0.
   strategy:
     type: Recreate
   selector:
@@ -54,8 +55,16 @@ spec:
               value: "8080"
             - name: MARKET_COLLECT_INTERVAL_MINUTES
               value: "15"
-            - name: MARKET_COLLECT_ON_START
+            # The collector pod owns collection, schema/seed/prune and dashboard
+            # writes.  This process opens every database mode=ro.
+            - name: MARKET_API_ONLY
               value: "1"
+            - name: MARKET_COLLECT_ON_START
+              value: "0"
+            - name: MARKET_COLLECTOR_STATE
+              value: /data/market/collector_state.json
+            - name: MARKET_STATUS_REFRESH_SECONDS
+              value: "5"
             - name: MARKET_RESOLVE_ITEMS
               value: "1"
             - name: MARKET_MAX_RESOLVES
@@ -82,26 +91,28 @@ spec:
             - secretRef:
                 name: wow-market-secrets
           startupProbe:
-            # Process liveness only; the dashboard may still be collecting.
+            # Both probes read in-process memory only: no DB, analyze or file IO.
             httpGet:
               path: /healthz
               port: http
             periodSeconds: 10
-            timeoutSeconds: 3
+            timeoutSeconds: 2
             failureThreshold: 30
           readinessProbe:
+            # "The API can serve", not "a dashboard is complete": scaling the
+            # API away must never stop collection or make readiness flap.
             httpGet:
               path: /readyz
               port: http
-            periodSeconds: 15
-            timeoutSeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 2
             failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
             periodSeconds: 20
-            timeoutSeconds: 3
+            timeoutSeconds: 2
             failureThreshold: 3
           resources:
             requests:
@@ -109,7 +120,7 @@ spec:
               memory: 256Mi
             limits:
               cpu: 500m
-              memory: 2Gi # 14-day, hourly-sampled analysis of ~800 items x 2 feeds
+              memory: 2Gi # read-only rendering of the cached snapshot set
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

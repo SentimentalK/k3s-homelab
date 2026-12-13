@@ -7,13 +7,22 @@
   imported into the k3s containerd store on `mtl0` (same local-image pattern as
   `cats-toilet` and `pixeltree`). No registry credentials are needed.
 - Data: SQLite (`market.db`, WAL) + `dashboard.html` / `dashboard.json` on the
-  `local-path` PVC `wow-market-data` (2 GiB). `Recreate` + one replica keeps a
-  single writer.
-- Collector: `market.server` fetches commodities + auctions with
-  `If-Modified-Since` every 15 minutes, keeps only price statistics and a
-  compact listing cursor, re-renders the dashboard, and serves it.
-- Health: `/healthz` (process), `/readyz` (a dashboard exists and the last
-  refresh succeeded), `/api/status`, `/dashboard.json`.
+  `local-path` PVC `wow-market-data` (2 GiB). Both deployments use `Recreate`
+  and mount it on `mtl0`; `local-path` RWO is per node, so do not schedule them
+  on different nodes without switching to RWX.
+- `wow-collector` (the only writer): `python3 -m market.collector` fetches
+  commodities + auctions with `If-Modified-Since` every 15 minutes, keeps only
+  price statistics and a compact listing cursor, re-renders the default
+  dashboard, and atomically publishes `/data/market/collector_state.json`.
+- `wow-market` (read-only API): serves pre-rendered dashboards and read-only
+  APIs with every SQLite connection in `mode=ro`; it never creates schema,
+  seeds, prunes or collects, so it can be restarted or scaled to zero without
+  a snapshot gap.
+- Health: API `/healthz` and `/readyz` read memory only (no DB, analyze or
+  file IO); collector `/healthz` is process liveness and `/readyz` means the
+  last successful collection is younger than 2 × 15 minutes. `/api/status`
+  always answers 200 and shows the collector's `last_collected_at`, last error
+  and consecutive failures from the state file.
 
 ## Prerequisites (checked before rollout)
 
@@ -50,9 +59,16 @@ kubectl kustomize apps/wow-market
 # after the image is imported and the secret exists
 sudo k3s kubectl -n wow-market get infisicalstaticsecret wow-market-secrets -o wide
 sudo k3s kubectl -n wow-market get secret wow-market-secrets
+sudo k3s kubectl -n wow-market rollout status deploy/wow-collector --timeout=10m
 sudo k3s kubectl -n wow-market rollout status deploy/wow-market --timeout=10m
 curl -fsS https://wow.mainstayx.com/readyz
+curl -fsS https://wow.mainstayx.com/api/status | jq .collector
 ```
+
+The API and collector both mount `wow-market-data`; on `mtl0` the RWO
+`local-path` volume permits two pods on the same node. Collector readiness is
+false until the first successful collection (or a fresh seeded snapshot from
+before the restart); API readiness stays true independently.
 
 ## Local smoke test
 

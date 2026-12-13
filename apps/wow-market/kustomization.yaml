@@ -7,5 +7,6 @@ resources:
   - pvc.yaml
   - middleware.yaml
   - deployment.yaml
+  - collector-deployment.yaml
   - service.yaml
   - ingress.yaml
