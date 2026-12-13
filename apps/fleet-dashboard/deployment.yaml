@@ -49,6 +49,14 @@ spec:
               value: ":8080"
             - name: FLEET_DATA_DIR
               value: /data
+            # Media store bounds (item screenshots under /data/media/objects).
+            # 512 MiB quota leaves headroom on the 1Gi PVC for host/radar JSON.
+            - name: FLEET_MEDIA_QUOTA_BYTES
+              value: "536870912"
+            - name: FLEET_MEDIA_MAX_FILE_BYTES
+              value: "5242880"
+            - name: FLEET_MEDIA_EVICTION_POLICY
+              value: "evict"
             - name: FLEET_HOST_OFFLINE_SECONDS
               value: "600"
             - name: FLEET_SITE_TITLE
