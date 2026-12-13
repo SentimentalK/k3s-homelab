@@ -1,0 +1,289 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-disk
+  namespace: monitoring
+data:
+  node-disk-budget.json: |
+    {
+      "uid": "node-disk-budget",
+      "title": "Node Disk Budget & Media Quota",
+      "tags": ["host-telemetry", "disk", "capacity"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-24h", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "host",
+            "label": "Host",
+            "type": "query",
+            "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+            "query": {
+              "query": "label_values({\"__name__\"=\"system.uptime\"}, \"host.name\")",
+              "refId": "StandardVariableQuery"
+            },
+            "current": {
+              "selected": true,
+              "text": ["All"],
+              "value": ["$__all"]
+            },
+            "refresh": 2,
+            "multi": true,
+            "includeAll": true,
+            "allValue": ".+"
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 100,
+          "type": "row",
+          "title": "Root filesystem capacity",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+          "collapsed": false
+        },
+        {
+          "id": 1,
+          "type": "gauge",
+          "title": "Root FS Used (warn 75% / critical 85%)",
+          "description": "Alert rules: node-root-disk-warning (>75% for 10m) and node-root-disk-critical (>85% for 5m).",
+          "gridPos": { "h": 7, "w": 6, "x": 0, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "noValue": "no data",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.75 },
+                  { "color": "red", "value": 0.85 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (\"host.name\") ({\"__name__\"=\"system.filesystem.utilization\",\"system.filesystem.mountpoint\"=\"/\",\"system.filesystem.state\"=\"used\",\"host.name\"=~\"$host\"})",
+              "legendFormat": "{{host.name}}",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Root FS Free",
+          "description": "Bytes available on the root filesystem per host.",
+          "gridPos": { "h": 7, "w": 6, "x": 6, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "noValue": "no data",
+              "color": { "mode": "thresholds" },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "text", "value": null }
+                ]
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (\"host.name\") ({\"__name__\"=\"system.filesystem.usage\",\"system.filesystem.mountpoint\"=\"/\",\"system.filesystem.state\"=\"free\",\"host.name\"=~\"$host\"})",
+              "legendFormat": "{{host.name}}",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Root FS Used vs Free (bytes)",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "min": 0,
+              "noValue": "no data"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (\"host.name\") ({\"__name__\"=\"system.filesystem.usage\",\"system.filesystem.mountpoint\"=\"/\",\"system.filesystem.state\"=\"used\",\"host.name\"=~\"$host\"})",
+              "legendFormat": "{{host.name}} used"
+            },
+            {
+              "refId": "B",
+              "expr": "max by (\"host.name\") ({\"__name__\"=\"system.filesystem.usage\",\"system.filesystem.mountpoint\"=\"/\",\"system.filesystem.state\"=\"free\",\"host.name\"=~\"$host\"})",
+              "legendFormat": "{{host.name}} free"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Root FS Used (%)",
+          "description": "Warning threshold 75%, action threshold 85%.",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "noValue": "no data",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "thresholdsStyle": { "mode": "line+area" }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.75 },
+                  { "color": "red", "value": 0.85 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (\"host.name\") ({\"__name__\"=\"system.filesystem.utilization\",\"system.filesystem.mountpoint\"=\"/\",\"system.filesystem.state\"=\"used\",\"host.name\"=~\"$host\"})",
+              "legendFormat": "{{host.name}}"
+            }
+          ]
+        },
+        {
+          "id": 101,
+          "type": "row",
+          "title": "fleet-board media quota",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 15 },
+          "collapsed": false
+        },
+        {
+          "id": 5,
+          "type": "gauge",
+          "title": "Media Quota Used (warn 80% / critical 95%)",
+          "description": "fleet_board_media_bytes / fleet_board_media_quota_bytes. Alert rules: fleet-board-media-warning (>80% for 15m) and fleet-board-media-critical (>95% for 5m). Panels show no data until a fleet-board metrics producer pushes these gauges.",
+          "gridPos": { "h": 7, "w": 6, "x": 0, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "noValue": "no media metrics",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.8 },
+                  { "color": "red", "value": 0.95 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(fleet_board_media_bytes) / clamp_min(max(fleet_board_media_quota_bytes), 1)",
+              "legendFormat": "media quota",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "type": "stat",
+          "title": "Media Files",
+          "gridPos": { "h": 7, "w": 6, "x": 6, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "no media metrics"
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "none",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(fleet_board_media_count)",
+              "legendFormat": "files",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Media Stored vs Quota (bytes)",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "min": 0,
+              "noValue": "no media metrics"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(fleet_board_media_bytes)",
+              "legendFormat": "stored"
+            },
+            {
+              "refId": "B",
+              "expr": "max(fleet_board_media_quota_bytes)",
+              "legendFormat": "quota"
+            }
+          ]
+        },
+        {
+          "id": 102,
+          "type": "row",
+          "title": "Response",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 },
+          "collapsed": false
+        },
+        {
+          "id": 8,
+          "type": "text",
+          "title": "Safe cleanup runbook",
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
+          "options": {
+            "mode": "markdown",
+            "content": "### Disk pressure response\n\n1. Read-only audit (default, deletes nothing):\n\n```bash\nscripts/node-disk-cleanup.sh\n```\n\n2. Apply only safe, regenerable cleanup:\n\n```bash\nscripts/node-disk-cleanup.sh --apply   # stale build caches\nsudo scripts/node-disk-cleanup.sh --apply   # unused images + journald vacuum\n```\n\n**Never deleted:** Orca sessions/transcripts, bot memory, git worktrees (dirty or unpushed), local-path PV data, application databases.\n\nFull runbook: `docs/runbooks/node-disk-cleanup.md`"
+          }
+        }
+      ]
+    }

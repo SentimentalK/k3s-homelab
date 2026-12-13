@@ -2,4 +2,5 @@
 .env
 apps/reliquary/secret.yaml
 generated/
+.runtime/
 .DS_Store

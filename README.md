@@ -14,6 +14,7 @@ This repository currently demonstrates:
 - Secret management with Sealed Secrets
 - In-cluster ingress routing
 - Repository organization for infrastructure and applications
+- Node disk monitoring, capacity alerts, and a dry-run-first cleanup runbook
 
 Future work may include:
 
@@ -77,6 +78,12 @@ cluster-tools/
 
 apps/
     User applications managed by ArgoCD.
+
+scripts/
+    Operational helpers (dry-run by default); see docs/runbooks/.
+
+docs/runbooks/
+    On-call procedures, including node disk cleanup.
 
 README.md
     Project overview.
