@@ -9,6 +9,12 @@ spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: local-path
+  # local-path does not support volume expansion (allowVolumeExpansion: false),
+  # so this request is immutable once bound. This claim has requested 1Gi since
+  # it was created, which is sufficient for bounded media (512 MiB quota) plus
+  # host/radar JSON. Do not lower it, and if a smaller legacy claim is ever
+  # found, recreate and migrate rather than editing the request: the API server
+  # rejects resizing an unexpandable claim and ArgoCD would fail to sync.
   resources:
     requests:
       storage: 1Gi

@@ -1,5 +1,8 @@
 # UI and read routes: the Go server enforces single-token login (FLEET_UI_TOKEN)
 # for the SPA and JSON reads, exposing /login and /auth/* for session sign-in.
+# PathPrefix("/") covers /item/<host>/<number>, /markdown.js, /api/items/*,
+# /api/config, /api/board, /api/radar*, /api/status and /metrics. /api/media/*
+# and /api/ingest/* are split out below for their own header/body policies.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -85,8 +88,43 @@ spec:
         - fleet.sentimentalk.com
       secretName: fleet-dashboard-tls
 ---
+# Media reads: the Go server serves /api/media/<sha256> with
+# `Content-Security-Policy: default-src 'none'; sandbox` and
+# `Cache-Control: private, max-age=86400, immutable`. This router uses
+# media-headers (no CSP override) so those app headers survive the edge.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fleet-dashboard-media
+  namespace: fleet-dashboard
+  labels:
+    app.kubernetes.io/name: fleet-dashboard
+  annotations:
+    # Above the `/` UI router (priority 1), below the ingest router.
+    traefik.ingress.kubernetes.io/router.priority: "50"
+    traefik.ingress.kubernetes.io/router.middlewares: fleet-dashboard-media-headers@kubernetescrd,fleet-dashboard-rate-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: fleet.sentimentalk.com
+      http:
+        paths:
+          - path: /api/media
+            pathType: Prefix
+            backend:
+              service:
+                name: fleet-dashboard
+                port:
+                  name: http
+  # Reuses the certificate issued for the UI ingress.
+  tls:
+    - hosts:
+        - fleet.sentimentalk.com
+      secretName: fleet-dashboard-tls
+---
 # Write routes: separate Ingress with body-limit middleware. The Go server
 # validates the Bearer token itself, fail-closed, via `Authorization: Bearer ...`.
+# body-limit allows 6 MiB so a 5 MiB /api/ingest/media/<sha256> upload passes.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

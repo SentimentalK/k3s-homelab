@@ -13,7 +13,27 @@ spec:
     customResponseHeaders:
       X-Robots-Tag: noindex, nofollow
       Permissions-Policy: "geolocation=(), camera=(), microphone=()"
-      Content-Security-Policy: "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+      Content-Security-Policy: "default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+---
+# Media responses carry their own stricter headers from the Go server:
+#   Content-Security-Policy: default-src 'none'; sandbox
+#   Cache-Control: private, max-age=86400, immutable
+# A Traefik customResponseHeaders CSP would overwrite the sandbox policy, so
+# this middleware deliberately sets no CSP and no Cache-Control. Keep it that
+# way: /api/media/* must stay sandboxed and private.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: media-headers
+  namespace: fleet-dashboard
+spec:
+  headers:
+    contentTypeNosniff: true
+    referrerPolicy: no-referrer
+    customFrameOptionsValue: DENY
+    customResponseHeaders:
+      X-Robots-Tag: noindex, nofollow
+      Permissions-Policy: "geolocation=(), camera=(), microphone=()"
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
@@ -34,6 +54,8 @@ metadata:
   name: body-limit
   namespace: fleet-dashboard
 spec:
-  # The app enforces 2 MiB for host snapshots and 1 MiB for radar snapshots.
+  # The app enforces 2 MiB for host snapshots, 1 MiB for radar snapshots and
+  # FLEET_MEDIA_MAX_FILE_BYTES (5 MiB) per media upload. Allow 6 MiB here so a
+  # 5 MiB screenshot plus framing is not rejected at the edge.
   buffering:
-    maxRequestBodyBytes: 2097152
+    maxRequestBodyBytes: 6291456
