@@ -79,6 +79,23 @@ assert_contains "$WORK/unsafe.out" "refusing unsafe EXTRA_CACHE_DIRS" "unsafe pa
 [[ -f "$HOME2/.cache/go-build/old.o" ]] || fail "refusal should happen before cleanup"
 pass "unsafe paths are rejected before any deletion"
 
+# 3b. Orca state under ~/.cache is refused even though it passes the ~/.cache check.
+HOME3="$WORK/home3"
+make_home "$HOME3"
+mkdir -p "$HOME3/.cache/orca/item"
+printf 'orphan-state' > "$HOME3/.cache/orca/item/state.bin"
+touch -d '40 days ago' "$HOME3/.cache/orca/item/state.bin"
+set +e
+HOME="$HOME3" EXTRA_CACHE_DIRS="$HOME3/.cache/orca/item" \
+  bash "$SCRIPT" --apply > "$WORK/orca.out" 2>&1
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || fail "orca cache dir should exit 2, got $status"
+assert_contains "$WORK/orca.out" "refusing unsafe EXTRA_CACHE_DIRS" "orca cache dir rejected"
+[[ -f "$HOME3/.cache/orca/item/state.bin" ]] || fail "orca state under ~/.cache was deleted"
+[[ -f "$HOME3/.cache/go-build/old.o" ]] || fail "orca refusal should happen before cleanup"
+pass "orca paths are rejected as EXTRA_CACHE_DIRS"
+
 # 4. Image audit protects images referenced by running containers AND workloads,
 #    while removing untagged, unreferenced leftovers. Pause images are protected.
 FIX="$WORK/fixtures"
@@ -89,7 +106,9 @@ cat > "$FIX/images.json" <<'EOF'
  {"id":"sha256:bbb","repoTags":["nginx:1.25"],"repoDigests":[],"size":2000},
  {"id":"sha256:ccc","repoTags":[],"repoDigests":[],"size":3000},
  {"id":"sha256:ddd","repoTags":["rancher/mirrored-pause:3.6"],"repoDigests":[],"size":400},
- {"id":"sha256:eee","repoTags":["docker.io/library/busybox:1.36"],"repoDigests":[],"size":500}
+ {"id":"sha256:eee","repoTags":["docker.io/library/busybox:1.36"],"repoDigests":[],"size":500},
+ {"id":"sha256:fff","repoTags":["redis:latest"],"repoDigests":[],"size":600},
+ {"id":"sha256:ggg","repoTags":["alpine"],"repoDigests":[],"size":700}
 ]}
 EOF
 cat > "$FIX/containers.json" <<'EOF'
@@ -98,7 +117,11 @@ EOF
 cat > "$FIX/workloads.json" <<'EOF'
 {"items":[
  {"kind":"Deployment","spec":{"template":{"spec":{"containers":[{"name":"fd","image":"fleet-dashboard:arm64"}]}}}},
- {"kind":"CronJob","spec":{"jobTemplate":{"spec":{"template":{"spec":{"containers":[{"name":"job","image":"busybox:1.36"}]}}}}}}
+ {"kind":"CronJob","spec":{"jobTemplate":{"spec":{"template":{"spec":{"containers":[{"name":"job","image":"busybox:1.36"}]}}}}}},
+ {"kind":"ReplicaSet","metadata":{"name":"cache-rs"},"spec":{"template":{"spec":{"containers":[
+   {"name":"cache","image":"redis"},
+   {"name":"edge","image":"alpine:latest"}
+ ]}}}}
 ]}
 EOF
 awk '/<<'"'"'PY'"'"'/{f=1;next} /^PY$/{f=0} f' "$SCRIPT" > "$FIX/audit.py"
@@ -108,7 +131,9 @@ grep -Fq 'sha256:aaa' "$FIX/plan.tsv" && fail "workload-referenced image was not
 grep -Fq 'sha256:bbb' "$FIX/plan.tsv" && fail "running-container image was not protected"
 grep -Fq 'sha256:ddd' "$FIX/plan.tsv" && fail "pause image was not protected"
 grep -Fq 'sha256:eee' "$FIX/plan.tsv" && fail "registry-prefixed workload image was not protected"
-pass "image audit protects referenced and pause images"
+grep -Fq 'sha256:fff' "$FIX/plan.tsv" && fail "workload image redis did not protect redis:latest"
+grep -Fq 'sha256:ggg' "$FIX/plan.tsv" && fail "untagged image alpine was not protected against alpine:latest"
+pass "image audit protects referenced, :latest, and pause images"
 
 # 5. Help exits 0 and describes the --apply gate.
 bash "$SCRIPT" --help > "$WORK/help.out" 2>&1

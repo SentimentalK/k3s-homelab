@@ -8,7 +8,7 @@
 #   1. stale files inside regenerable build caches under ~/.cache
 #   2. container images that are NOT referenced by any running/stopped container
 #      and NOT referenced by any pod/workload template (pods, deployments,
-#      statefulsets, daemonsets, cronjobs, jobs) on the cluster
+#      statefulsets, daemonsets, replicasets, cronjobs, jobs) on the cluster
 #   3. archived journald entries above JOURNAL_MAX_SIZE (default 200M)
 #
 # HARD SAFETY INVARIANT - this tool never deletes:
@@ -25,7 +25,7 @@
 # Environment (all optional):
 #   JOURNAL_MAX_SIZE=200M       journald vacuum target
 #   CACHE_MAX_AGE_DAYS=14       only cache files older than this are removed
-#   EXTRA_CACHE_DIRS=a:b        additional cache dirs; must live under ~/.cache
+#   EXTRA_CACHE_DIRS=a:b        extra cache dirs; under ~/.cache, never orca state
 #   K3S_BIN=k3s                 k3s executable
 #   PYTHON_BIN=python3          interpreter used to diff image references
 #   ORCA_WORKSPACES_DIR=...     read-only Orca workspace report root
@@ -33,6 +33,7 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 export LC_ALL=C
+umask 077
 
 MODE="dry-run"
 JOURNAL_MAX_SIZE="${JOURNAL_MAX_SIZE:-200M}"
@@ -47,6 +48,16 @@ say() { printf '%s\n' "$*"; }
 warn() { printf 'WARN: %s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
 section() { printf '\n== %s ==\n' "$*"; }
+
+# Temp dir for the image audit; created 0700 thanks to the global umask and
+# removed by one EXIT trap that never relies on a function-local variable.
+IMAGE_TMP=""
+cleanup_image_tmp() {
+  [[ -n "$IMAGE_TMP" ]] || return 0
+  rm -rf -- "$IMAGE_TMP" || true
+  return 0
+}
+trap cleanup_image_tmp EXIT
 
 usage() {
   sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
@@ -128,7 +139,8 @@ PROTECTED_TREES=(
 # deleted. Deletion is restricted to ~/.cache; everything else is refused even
 # when supplied explicitly via EXTRA_CACHE_DIRS.
 cache_dir_allowed() {
-  local path="$1" real
+  local path="$1" real component
+  local -a components=()
   [[ -n "$path" && "$path" == /* ]] || return 1
   real="$(realpath -m -- "$path" 2>/dev/null)" || return 1
   [[ "$real" == "$CACHE_ROOT/"* ]] || return 1
@@ -137,6 +149,14 @@ cache_dir_allowed() {
     */.git|*/.git/*|*/sessions|*/sessions/*|*/transcripts|*/transcripts/*|*/memory|*/memory/*|*bot-memory*|*/.ssh/*|*/.gnupg/*)
       return 1 ;;
   esac
+  # No path component may be Orca state: EXTRA_CACHE_DIRS must not be able to
+  # smuggle ~/.cache/orca (or any */orca/* tree) past the audit-before-purge gate.
+  IFS='/' read -r -a components <<< "$real"
+  for component in "${components[@]}"; do
+    case "${component,,}" in
+      orca|.orca) return 1 ;;
+    esac
+  done
   local protected
   for protected in "${PROTECTED_TREES[@]}"; do
     [[ -n "$protected" ]] || continue
@@ -330,8 +350,18 @@ workloads = load(sys.argv[3]).get("items") or []
 referenced = set()
 REGISTRY_PREFIXES = ("docker.io/", "index.docker.io/", "registry-1.docker.io/")
 
+def split_ref(value):
+    """Split an image reference into (name, tag); tag is None when implicit."""
+    base = value.split("@", 1)[0]
+    slash = base.rfind("/")
+    segment = base[slash + 1:]
+    if ":" in segment:
+        name, tag = segment.split(":", 1)
+        return base[:slash + 1] + name, tag
+    return base, None
+
 def variants(value):
-    """Image-name spellings that mean the same reference (registry/library prefixes)."""
+    """Image-name spellings that mean the same reference (registry/library/:latest)."""
     if not value:
         return set()
     value = str(value).strip()
@@ -340,15 +370,29 @@ def variants(value):
     out = {value}
     base = value.split("@", 1)[0]
     out.add(base)
+    name, tag = split_ref(base)
+    # An untagged reference means :latest, and :latest means the untagged name.
+    if tag is None or tag == "latest":
+        out.add(name)
+        out.add(name + ":latest")
     for prefix in REGISTRY_PREFIXES:
-        if base.startswith(prefix):
-            stripped = base[len(prefix):]
-            out.add(stripped)
+        if name.startswith(prefix):
+            stripped = name[len(prefix):]
+            out.update(name_spellings(stripped, tag))
             if stripped.startswith("library/"):
-                out.add(stripped[len("library/"):])
-    if base.startswith("library/"):
-        out.add(base[len("library/"):])
+                out.update(name_spellings(stripped[len("library/"):], tag))
+    if name.startswith("library/"):
+        out.update(name_spellings(name[len("library/"):], tag))
     return out
+
+def name_spellings(name, tag):
+    """Bare, tagged, and :latest spellings for one normalized repository name."""
+    spellings = {name}
+    if tag is None or tag == "latest":
+        spellings.add(name + ":latest")
+    if tag is not None:
+        spellings.add(name + ":" + tag)
+    return spellings
 
 def add_ref(value):
     referenced.update(variants(value))
@@ -401,10 +445,8 @@ cleanup_images() {
   fi
 
   local tmp
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/node-disk-cleanup.XXXXXX")"
-  umask 077
-  # shellcheck disable=SC2064
-  trap "rm -rf -- '$tmp'" EXIT
+  IMAGE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/node-disk-cleanup.XXXXXX")"
+  tmp="$IMAGE_TMP"
 
   if ! "$K3S_BIN" crictl images -o json >"$tmp/images.json" 2>"$tmp/images.err"; then
     warn "cannot list images (see below); no image will be removed"
@@ -416,7 +458,8 @@ cleanup_images() {
     sed 's/^/  /' "$tmp/containers.err" >&2 || true
     return 0
   fi
-  if ! "$K3S_BIN" kubectl get pods,deployments,statefulsets,daemonsets,cronjobs,jobs \
+  if ! "$K3S_BIN" kubectl get \
+      pods,deployments,statefulsets,daemonsets,replicasets,cronjobs,jobs \
       -A -o json --request-timeout=30s >"$tmp/workloads.json" 2>"$tmp/workloads.err"; then
     warn "cannot list configured workloads; no image will be removed"
     sed 's/^/  /' "$tmp/workloads.err" >&2 || true
