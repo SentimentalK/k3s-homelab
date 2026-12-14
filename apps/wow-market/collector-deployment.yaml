@@ -131,7 +131,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: wow-market-data
+            claimName: wow-market-data-v2
         - name: tmp
           emptyDir:
             sizeLimit: 32Mi

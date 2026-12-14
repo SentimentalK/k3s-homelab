@@ -7,7 +7,8 @@
   imported into the k3s containerd store on `mtl0` (same local-image pattern as
   `cats-toilet` and `pixeltree`). No registry credentials are needed.
 - Data: SQLite (`market.db`, WAL) + `dashboard.html` / `dashboard.json` on the
-  `local-path` PVC `wow-market-data` (2 GiB). Both deployments use `Recreate`
+  `local-path` PVC `wow-market-data-v2` (12 GiB; the original 2 GiB
+  `wow-market-data` PVC is kept as rollback). Both deployments use `Recreate`
   and mount it on `mtl0`; `local-path` RWO is per node, so do not schedule them
   on different nodes without switching to RWX.
 - `wow-collector` (the only writer): `python3 -m market.collector` fetches

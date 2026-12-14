@@ -9,10 +9,24 @@ spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: local-path
-  # Keep the original 2Gi request: local-path has allowVolumeExpansion=false,
-  # so resizing this bound PVC would make ArgoCD SyncFailed (Forbidden). The
-  # volume is an un-quotaed ext4 hostPath on mtl0 (~47 GB free), so all 36
-  # houses and the shared static cache still have full host-disk headroom.
+  # Original 2Gi PVC, kept untouched as the rollback volume after moving the
+  # workloads to wow-market-data-v2 (12Gi). local-path has
+  # allowVolumeExpansion=false, so this bound PVC cannot be expanded in place.
   resources:
     requests:
       storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wow-market-data-v2
+  namespace: wow-market
+  labels:
+    app.kubernetes.io/name: wow-market
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 12Gi
