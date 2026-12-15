@@ -5,6 +5,7 @@ resources:
   - configmap-provisioning.yaml
   - configmap-dashboard.yaml
   - configmap-dashboard-disk.yaml
+  - configmap-dashboard-fleet.yaml
   - configmap-alerts.yaml
   - deployment.yaml
   - service.yaml
