@@ -100,6 +100,8 @@ spec:
                   name: grafana-dashboards
               - configMap:
                   name: grafana-dashboards-disk
+              - configMap:
+                  name: grafana-dashboards-fleet
         - name: provisioning-alerts
           configMap:
             name: grafana-alerting

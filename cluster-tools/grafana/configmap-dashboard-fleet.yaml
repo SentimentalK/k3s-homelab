@@ -1,0 +1,566 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-fleet
+  namespace: monitoring
+data:
+  ai-fleet-capacity.json: |
+    {
+      "uid": "ai-fleet-capacity",
+      "title": "AI Fleet Capacity & Bottleneck",
+      "tags": ["agent-fleet", "capacity", "quota", "bottleneck"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-24h", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "host",
+            "label": "Host",
+            "type": "query",
+            "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+            "query": {
+              "query": "label_values(fleet_node_up, host)",
+              "refId": "StandardVariableQuery"
+            },
+            "current": {
+              "selected": true,
+              "text": ["All"],
+              "value": ["$__all"]
+            },
+            "refresh": 2,
+            "multi": true,
+            "includeAll": true,
+            "allValue": ".+"
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 200,
+          "type": "row",
+          "title": "Fleet Concurrency, Dynamic Capacity & GPU/Gaming Gating",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+          "collapsed": false
+        },
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Active Workers",
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "no data"
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(fleet_active_workers{host=~\"$host\"})",
+              "legendFormat": "active workers",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Dynamic Max Workers",
+          "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "no data"
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(fleet_max_workers{host=~\"$host\"})",
+              "legendFormat": "max workers",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "GPU / Gaming Throttle State",
+          "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "no data",
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": { "text": "Idle / Full Capacity", "color": "green" },
+                    "1": { "text": "Throttled / Offload", "color": "orange" }
+                  }
+                }
+              ],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null }
+                ]
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(fleet_gpu_throttled{host=~\"$host\"})",
+              "legendFormat": "gpu throttled",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Active 429 Cooldowns",
+          "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "0",
+              "color": { "mode": "thresholds" },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "red", "value": 1 }
+                ]
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(fleet_cooldown_active_total{host=~\"$host\"})",
+              "legendFormat": "active cooldowns",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Active Workers vs Dynamic Capacity & GPU Utilization",
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "no data",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "fleet_active_workers{host=~\"$host\"}",
+              "legendFormat": "{{host}} active workers"
+            },
+            {
+              "refId": "B",
+              "expr": "fleet_max_workers{host=~\"$host\"}",
+              "legendFormat": "{{host}} max workers"
+            },
+            {
+              "refId": "C",
+              "expr": "fleet_gpu_throttled{host=~\"$host\"}",
+              "legendFormat": "{{host}} gpu throttled (0/1)"
+            },
+            {
+              "refId": "D",
+              "expr": "max by (\"host.name\") ({\"__name__\"=\"hw.gpu.utilization\",\"hw.gpu.task\"=\"general\",\"host.name\"=~\"$host\"})",
+              "legendFormat": "{{host.name}} GPU util (0-1)"
+            }
+          ]
+        },
+        {
+          "id": 201,
+          "type": "row",
+          "title": "Subscription Plan Quota, Burn Rate & Reset Horizon",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+          "collapsed": false
+        },
+        {
+          "id": 6,
+          "type": "bargauge",
+          "title": "Plan Quota Usage (%) — 80% Reserve / 95% Hard Cap",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "noValue": "no data",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 65 },
+                  { "color": "orange", "value": 80 },
+                  { "color": "red", "value": 95 }
+                ]
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "showUnfilled": true,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "fleet_plan_usage_pct{host=~\"$host\"}",
+              "legendFormat": "{{plan}} / {{bucket}} ({{window}})",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "type": "stat",
+          "title": "Time Until Quota Reset",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "no data"
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "fleet_plan_reset_seconds{host=~\"$host\"}",
+              "legendFormat": "{{plan}} / {{bucket}} ({{window}})",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Plan Quota Usage Trend (%)",
+          "gridPos": { "h": 8, "w": 14, "x": 0, "y": 23 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "noValue": "no data",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "thresholdsStyle": { "mode": "line" }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "orange", "value": 80 },
+                  { "color": "red", "value": 95 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "fleet_plan_usage_pct{host=~\"$host\"}",
+              "legendFormat": "{{plan}} / {{bucket}} ({{window}})"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Weekly Quota Burn Rate (%/day)",
+          "gridPos": { "h": 8, "w": 10, "x": 14, "y": 23 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "noValue": "no data",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "deriv(fleet_plan_usage_pct{host=~\"$host\",window=\"weekly\"}[6h]) * 86400",
+              "legendFormat": "{{plan}} / {{bucket}} %/day"
+            }
+          ]
+        },
+        {
+          "id": 202,
+          "type": "row",
+          "title": "429 Cooldowns & Node Online Windows",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 31 },
+          "collapsed": false
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "429 Cooldown Events & Active Models",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 32 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "no data",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "fleet_cooldown_active_total{host=~\"$host\"}",
+              "legendFormat": "{{host}} total cooldowns"
+            },
+            {
+              "refId": "B",
+              "expr": "fleet_cooldown_active{host=~\"$host\"}",
+              "legendFormat": "{{host}} {{model}}"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "type": "timeseries",
+          "title": "Node Online Windows (ROI for 24x7 Hardware)",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 32 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "min": 0,
+              "max": 1.2,
+              "noValue": "no data",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "stepAfter",
+                "lineWidth": 2,
+                "fillOpacity": 25,
+                "showPoints": "never"
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "fleet_node_up{host=~\"$host\"}",
+              "legendFormat": "{{host}} online"
+            }
+          ]
+        },
+        {
+          "id": 203,
+          "type": "row",
+          "title": "Task Throughput & Exporter Overhead",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 39 },
+          "collapsed": false
+        },
+        {
+          "id": 12,
+          "type": "stat",
+          "title": "Tasks Completed (24h)",
+          "gridPos": { "h": 6, "w": 6, "x": 0, "y": 40 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "0"
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(fleet_tasks_completed_24h{host=~\"$host\"})",
+              "legendFormat": "completed",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "type": "stat",
+          "title": "Tasks Failed (24h)",
+          "gridPos": { "h": 6, "w": 6, "x": 6, "y": 40 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "0",
+              "color": { "mode": "thresholds" },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "orange", "value": 1 },
+                  { "color": "red", "value": 10 }
+                ]
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(fleet_tasks_failed_24h{host=~\"$host\"})",
+              "legendFormat": "failed",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "type": "timeseries",
+          "title": "Exporter Runtime Overhead (s)",
+          "gridPos": { "h": 6, "w": 12, "x": 12, "y": 40 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0,
+              "noValue": "no data",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "thresholdsStyle": { "mode": "line" }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 2 },
+                  { "color": "red", "value": 5 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "fleet_exporter_duration_seconds{host=~\"$host\"}",
+              "legendFormat": "{{host}} push duration"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "type": "timeseries",
+          "title": "Hourly Task & Dispatch Throughput",
+          "gridPos": { "h": 7, "w": 24, "x": 0, "y": 46 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "noValue": "no data",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "increase(fleet_tasks_state_count{host=~\"$host\",status=\"completed\"}[1h])",
+              "legendFormat": "{{host}} tasks completed/h"
+            },
+            {
+              "refId": "B",
+              "expr": "increase(fleet_tasks_state_count{host=~\"$host\",status=\"failed\"}[1h])",
+              "legendFormat": "{{host}} tasks failed/h"
+            },
+            {
+              "refId": "C",
+              "expr": "increase(fleet_dispatches_state_count{host=~\"$host\",state=\"succeeded\"}[1h])",
+              "legendFormat": "{{host}} dispatches succeeded/h"
+            }
+          ]
+        }
+      ]
+    }
