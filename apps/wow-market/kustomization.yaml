@@ -8,6 +8,5 @@ resources:
   - middleware.yaml
   - deployment.yaml
   - collector-deployment.yaml
-  - cronjob.yaml
   - service.yaml
   - ingress.yaml
