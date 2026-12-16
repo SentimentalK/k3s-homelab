@@ -51,12 +51,21 @@ spec:
               value: /data
             - name: MARKET_OUT_DIR
               value: /data/market
+            - name: MARKET_LEDGER_DB
+              value: /data/market/user_ledger.db
+            - name: DISCORD_REDIRECT_URI
+              value: https://wow.mainstayx.com/auth/discord/callback
+            - name: PUBLIC_ORIGIN
+              value: https://wow.mainstayx.com
+            - name: MARKET_LEDGER_BACKUP_PREFIX
+              value: backups/user-ledger
             - name: MARKET_PORT
               value: "8080"
             - name: MARKET_COLLECT_INTERVAL_MINUTES
               value: "15"
-            # The collector pod owns collection, schema/seed/prune and dashboard
-            # writes.  This process opens every database mode=ro.
+            # Market/shared databases stay strictly mode=ro. The single-replica
+            # wow-market pod exclusively owns and writes /data/market/user_ledger.db
+            # (zero contention with wow-collector).
             - name: MARKET_API_ONLY
               value: "1"
             - name: MARKET_COLLECT_ON_START
@@ -90,6 +99,10 @@ spec:
           envFrom:
             - secretRef:
                 name: wow-market-secrets
+            # Optional so public market browsing stays up even if secret sync lags.
+            - secretRef:
+                name: wow-market-auth-secrets
+                optional: true
           startupProbe:
             # Both probes read in-process memory only: no DB, analyze or file IO.
             httpGet:
