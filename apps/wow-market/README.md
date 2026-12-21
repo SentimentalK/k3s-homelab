@@ -8,9 +8,11 @@
   `cats-toilet` and `pixeltree`). No registry credentials are needed.
 - Data: SQLite (`market.db`, WAL) + `dashboard.html` / `dashboard.json` on the
   `local-path` PVC `wow-market-data-v2` (12 GiB; the original 2 GiB
-  `wow-market-data` PVC is kept as rollback). Both deployments use `Recreate`
-  and mount it on `mtl0`; `local-path` RWO is per node, so do not schedule them
-  on different nodes without switching to RWX.
+  `wow-market-data` PVC is kept as rollback). `wow-collector` uses `Recreate`
+  (single SQLite writer); `wow-market` uses `RollingUpdate` (`maxSurge: 1`,
+  `maxUnavailable: 0`) on the same `mtl0` node, where both pods can mount the
+  `local-path` RWO volume. `local-path` RWO is per node, so do not schedule
+  them on different nodes without switching to RWX.
 - `wow-collector` (the only writer): `python3 -m market.collector` fetches
   commodities + auctions with `If-Modified-Since` every 15 minutes, keeps only
   price statistics and a compact listing cursor, re-renders the default
@@ -19,8 +21,12 @@
   APIs with every SQLite connection in `mode=ro`; it never creates schema,
   seeds, prunes or collects, so it can be restarted or scaled to zero without
   a snapshot gap.
-- Health: API `/healthz` and `/readyz` read memory only (no DB, analyze or
-  file IO); collector `/healthz` is process liveness and `/readyz` means the
+- Health: API `/healthz`, `/readyz` and `/servingz` read memory only (no DB,
+  analyze or file IO). `/readyz` always reports process readiness
+  (`status: ready`); `/servingz` gates rollout traffic on warm or persisted
+  last-good base analysis plus dashboard readiness (`200` when serving, `503`
+  warming with `Retry-After: 5`). A `preStop` sleep drains endpoints before
+  SIGTERM. Collector `/healthz` is process liveness and `/readyz` means the
   last successful collection is younger than 2 × 15 minutes. `/api/status`
   always answers 200 and shows the collector's `last_collected_at`, last error
   and consecutive failures from the state file.
@@ -63,13 +69,16 @@ sudo k3s kubectl -n wow-market get secret wow-market-secrets
 sudo k3s kubectl -n wow-market rollout status deploy/wow-collector --timeout=10m
 sudo k3s kubectl -n wow-market rollout status deploy/wow-market --timeout=10m
 curl -fsS https://wow.mainstayx.com/readyz
+curl -fsS https://wow.mainstayx.com/servingz
 curl -fsS https://wow.mainstayx.com/api/status | jq .collector
 ```
 
 The API and collector both mount `wow-market-data`; on `mtl0` the RWO
 `local-path` volume permits two pods on the same node. Collector readiness is
 false until the first successful collection (or a fresh seeded snapshot from
-before the restart); API readiness stays true independently.
+before the restart); API `/readyz` stays true independently, while
+`/servingz` reports whether the pod can serve traffic (warm or restored from
+persisted base analysis).
 
 ## Local smoke test
 

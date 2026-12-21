@@ -9,9 +9,14 @@ spec:
   replicas: 1
   # Read-only API.  The single writer is the separate wow-collector Deployment;
   # this pod may be restarted or scaled to zero without creating a snapshot gap.
-  # Both pods mount the same ReadWriteOnce volume on mtl0.
+  # Both pods mount the same ReadWriteOnce volume on mtl0 (local-path RWO is
+  # per-node), so the old pod keeps serving while the surge pod starts on the
+  # same node; readiness gates new traffic until the new pod can serve.
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: wow-market
@@ -112,12 +117,13 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 30
           readinessProbe:
-            # "The API can serve", not "a dashboard is complete": scaling the
-            # API away must never stop collection or make readiness flap.
+            # Memory-only serving check: warm or persisted last-good base
+            # analysis plus dashboard readiness. Old pod keeps serving until
+            # the new pod is ready; /readyz stays process readiness.
             httpGet:
-              path: /readyz
+              path: /servingz
               port: http
-            periodSeconds: 10
+            periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 3
           livenessProbe:
@@ -134,6 +140,11 @@ spec:
             limits:
               cpu: 500m
               memory: 2Gi # read-only rendering of the cached snapshot set
+          lifecycle:
+            preStop:
+              exec:
+                # Let endpoint removal propagate before SIGTERM drains.
+                command: ["/bin/sh", "-c", "sleep 5"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
