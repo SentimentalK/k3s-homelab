@@ -30,6 +30,9 @@
   last successful collection is younger than 2 × 15 minutes. `/api/status`
   always answers 200 and shows the collector's `last_collected_at`, last error
   and consecutive failures from the state file.
+- Resources: `wow-market` requests `250m` CPU / `256Mi` memory and is limited to
+  `2000m` CPU / `2Gi` memory, using `mtl0` headroom while `wow-collector` stays
+  bounded at `50m` CPU request / `500m` CPU limit.
 
 ## Prerequisites (checked before rollout)
 

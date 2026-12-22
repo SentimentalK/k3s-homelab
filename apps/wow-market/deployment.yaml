@@ -133,12 +133,13 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 3
             failureThreshold: 3
+          # Let the API burst into mtl0's idle CPU headroom; collector stays bounded.
           resources:
             requests:
-              cpu: 25m
+              cpu: 250m
               memory: 256Mi
             limits:
-              cpu: 500m
+              cpu: 2000m
               memory: 2Gi # read-only rendering of the cached snapshot set
           lifecycle:
             preStop:
