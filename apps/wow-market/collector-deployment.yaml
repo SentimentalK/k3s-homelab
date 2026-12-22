@@ -110,12 +110,13 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 3
             failureThreshold: 3
+          # Bounded 1000m CPU budget lets the 15-minute cycle finish 36-realm slim base precompute.
           resources:
             requests:
-              cpu: 50m
+              cpu: 100m
               memory: 256Mi
             limits:
-              cpu: 500m
+              cpu: 1000m
               memory: 2Gi
           securityContext:
             allowPrivilegeEscalation: false

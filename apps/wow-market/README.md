@@ -32,7 +32,9 @@
   and consecutive failures from the state file.
 - Resources: `wow-market` requests `250m` CPU / `256Mi` memory and is limited to
   `2000m` CPU / `2Gi` memory, using `mtl0` headroom while `wow-collector` stays
-  bounded at `50m` CPU request / `500m` CPU limit.
+  bounded at `100m` CPU request / `1000m` CPU limit. The `1000m` limit is still
+  a bounded budget (~1 core) sized so the 36-realm cycle precompute completes
+  within the 15-minute interval.
 
 ## Prerequisites (checked before rollout)
 
