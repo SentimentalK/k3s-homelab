@@ -1,8 +1,11 @@
 # Edge policy middlewares for ottawa-bus (Traefik CRDs in namespace ottawa-bus).
+# metadata.name uses the short repo convention; Traefik CRD provider IDs are
+# <namespace>-<name>@kubernetescrd, i.e. ottawa-bus-security-headers and
+# ottawa-bus-rate-limit, as referenced by ingress.yaml.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
-  name: ottawa-bus-security-headers
+  name: security-headers
   namespace: ottawa-bus
 spec:
   headers:
@@ -18,7 +21,7 @@ spec:
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
-  name: ottawa-bus-rate-limit
+  name: rate-limit
   namespace: ottawa-bus
 spec:
   rateLimit:

@@ -12,7 +12,7 @@ the image must be built and imported into that node's containerd store:
 
 ```bash
 ~/codes/ceo-agent-runtime/capabilities/k3s.deploy_image/run \
-  --repo /home/sentimentalk/codes/ottawa-bus \
+  --repo <ottawa-bus repo> \
   --dockerfile Dockerfile --context . \
   --image ottawa-bus:arm64 --host mtl0 \
   --namespace ottawa-bus --deployment ottawa-bus \
@@ -42,11 +42,13 @@ unset. To enable the GTFS-RT live overlay:
 ## Smoke checks
 
 ```bash
-curl -sI https://bus.sentimentalk.com/ | head -n 1
+curl -s -D - -o /dev/null https://bus.sentimentalk.com/ | head -n 1
 curl -s -o /dev/null -w '%{http_code}\n' https://bus.sentimentalk.com/healthz
-curl -sI https://bus.sentimentalk.com/ | grep -Ei '^(x-robots-tag|content-security-policy|permissions-policy):'
+curl -s -D - -o /dev/null https://bus.sentimentalk.com/ | grep -Ei '^(x-robots-tag|content-security-policy|permissions-policy):'
 ```
 
 Expect HTTP 200 on `/` and `/healthz`, and `X-Robots-Tag: noindex, nofollow`.
-The security-headers and rate-limit Traefik middlewares are attached to the
-Ingress.
+The Traefik middleware objects are named `security-headers` and `rate-limit` in
+namespace `ottawa-bus`; their CRD IDs are
+`ottawa-bus-security-headers@kubernetescrd` and
+`ottawa-bus-rate-limit@kubernetescrd`, as attached to the Ingress.
