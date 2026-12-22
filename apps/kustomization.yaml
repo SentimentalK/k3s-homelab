@@ -19,3 +19,4 @@ resources:
   - cats-toilet-app.yaml
   - wow-market-app.yaml
   - fleet-dashboard-app.yaml
+  - ottawa-bus-app.yaml

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ottawa-bus
+  namespace: ottawa-bus
+  labels:
+    app.kubernetes.io/name: ottawa-bus
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ottawa-bus
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
