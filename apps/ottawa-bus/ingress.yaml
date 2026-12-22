@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ottawa-bus
+  namespace: ottawa-bus
+  labels:
+    app.kubernetes.io/name: ottawa-bus
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: ottawa-bus-security-headers@kubernetescrd,ottawa-bus-rate-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: bus.sentimentalk.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ottawa-bus
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - bus.sentimentalk.com
+      secretName: ottawa-bus-tls

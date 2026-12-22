@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ottawa-bus-data
+  namespace: ottawa-bus
+  labels:
+    app.kubernetes.io/name: ottawa-bus
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  # Holds the OC Transpo GTFS ZIP, compact schedule cache, and bounded
+  # punctuality JSONL logs. local-path does not support volume expansion
+  # (allowVolumeExpansion: false), so this request is immutable once bound;
+  # 1Gi is sufficient, and a smaller claim would need recreate + migrate.
+  resources:
+    requests:
+      storage: 1Gi

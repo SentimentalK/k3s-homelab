@@ -1,0 +1,32 @@
+# Edge policy middlewares for ottawa-bus (Traefik CRDs in namespace ottawa-bus).
+# metadata.name uses the short repo convention; Traefik CRD provider IDs are
+# <namespace>-<name>@kubernetescrd, i.e. ottawa-bus-security-headers and
+# ottawa-bus-rate-limit, as referenced by ingress.yaml.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: security-headers
+  namespace: ottawa-bus
+spec:
+  headers:
+    contentTypeNosniff: true
+    referrerPolicy: no-referrer
+    customFrameOptionsValue: DENY
+    customResponseHeaders:
+      X-Robots-Tag: "noindex, nofollow"
+      Permissions-Policy: "geolocation=(), camera=(), microphone=()"
+      # Allows same-origin inline CSS/JS for the single-file minimalist page.
+      Content-Security-Policy: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: rate-limit
+  namespace: ottawa-bus
+spec:
+  rateLimit:
+    average: 120
+    period: 1m
+    burst: 60
+    sourceCriterion:
+      requestHeaderName: CF-Connecting-IP
